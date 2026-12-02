@@ -15,6 +15,12 @@ export const FfmpegErrors: { [name: string]: ServerError } = {
   },
 };
 
+// Error codes of a write to the standard input of a process that has exited.
+// They only say that ffmpeg is gone: the 'exit' handler reports why.
+const PROCESS_GONE_CODES = ['EPIPE', 'ERR_STREAM_DESTROYED'];
+
+const isProcessGoneError = (err: Error): boolean => PROCESS_GONE_CODES.includes((err as any).code);
+
 export type FfmpegEvents = {
   error: (error: ServerError) => void;
   destroyed: () => void;
@@ -108,7 +114,9 @@ export default class Ffmpeg extends (EventEmitter as new () => TypedEmitter<Ffmp
   }
 
   private onProcessStdinError(err: Error) {
-    if ((err as any).code === 'EPIPE' && this.status === "ENDING") {
+    // The order of this event and of the 'exit' event of the process is not guaranteed.
+    // If this one was reported as a fatal error, the reason of the exit would be lost.
+    if (isProcessGoneError(err)) {
       return;
     }
     this.emitError({
@@ -140,7 +148,12 @@ export default class Ffmpeg extends (EventEmitter as new () => TypedEmitter<Ffmp
       }
       this.process?.stdin.write(data, (err) => {
         if(err) {
-          if ((err as any).code === 'EPIPE' && this.status === "ENDING") {
+          if (isProcessGoneError(err)) {
+            if (this.status === "ENDING") {
+              return;
+            }
+            // ffmpeg exited by itself: the 'exit' handler reports the error.
+            resolve();
             return;
           }
           reject({
