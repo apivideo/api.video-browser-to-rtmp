@@ -1,6 +1,9 @@
 # Changelog
 All changes to this project will be documented in this file.
 
+## [0.2.5] - 2026-12-02
+- Server: report `FFMPEG_UNEXPECTED_END` with the last output of ffmpeg when ffmpeg exits by itself (Node.js 22 reported a write error in its place)
+
 ## [0.2.4] - 2022-08-29
 - Bump dependancies
   
